@@ -44,6 +44,7 @@ Rutas API relativas a `/api/v1`:
 | Contexto | Funciones y endpoints |
 | --- | --- |
 | IAM | Login, sesión y roles: `/auth/login`, `/auth/me` |
+| Usuarios | GET/POST `/users`, GET `/users/{id}`, `/roles` y `/roles/{id}` (solo Administrador) |
 | Inventory | Catálogo, stock, productos y categorías: GET `/products`, `/products/{id}`, `/products/low-stock`, `/products/{id}/lots`, `/categories`, `/categories/{id}`; POST `/products`, `/categories` |
 | Commercial | Compras y ventas: GET/POST `/purchases`, `/sales`; GET `/{id}` y POST `/{id}/confirm` en ambos recursos |
 | Operations | GET `/inventory-movements`, GET/POST `/wastes`, POST `/inventory-counts`, GET `/inventory-counts/{id}` |
@@ -81,7 +82,7 @@ No se necesita Docker ni un proceso Node para servir el frontend. Referencias: [
 
 ## Legacy y limitaciones
 
-- `/users` es la única pantalla enrutada que sigue consumiendo JSON Server mediante `user-api.js`. En producción muestra una limitación explícita sin solicitudes ni tabla de usuarios demo; su migración a IAM real queda pendiente. La consulta real `/users` para resolver nombres de responsables es independiente y requiere permisos.
+- La pantalla `/users` y la resolución de responsables consultan IAM real con el JWT del Administrador.
 - Los antiguos stores/servicios de productos, Commercial y Operations, y el componente QuickProduct no están conectados a las pantallas actuales. Se conservan por compatibilidad. Todo el cliente legacy rechaza solicitudes en producción, aunque se configure su variable.
 - Para desarrollo legacy únicamente: `npm run server` inicia JSON Server en 3001. `server/seed.json` es una semilla ficticia; `server/work-db.json` local se crea solo si falta y está ignorado. No usar credenciales ni datos reales. No es necesario para login ni módulos integrados.
 - Inventory no ofrece edición/borrado real; no se simula éxito. Conteos solo admite consulta por GUID, sin endpoint de listado. Alertas son de lectura; reportes no inventan series temporales ni métricas ausentes.
