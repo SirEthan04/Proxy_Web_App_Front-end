@@ -67,7 +67,7 @@ export const useCommercialStore = defineStore('real-commercial', {
       this.submitting = true; this.error = null; this.activeDocumentId = null
       let attempted = false
       try {
-        const payload = createPayload(lines, useProductsStore().products, this.lots)
+        const payload = createPayload(lines, useProductsStore().products, this.lots, kind)
         const document = await this.workflow(revision).create(kind, () => { attempted = true; return payload })
         requireCurrentSession(revision)
         this.activeDocumentId = document.id
@@ -84,6 +84,22 @@ export const useCommercialStore = defineStore('real-commercial', {
         this.error = api.commercialError(error, true); throw new Error(this.error)
       }
       finally { if (revision === sessionRevision()) this.submitting = false }
+    },
+    async changeDraft(kind, id, expectedRevision, lines = null) {
+      useAuthStore().requirePermission(permission(kind, true))
+      const revision = sessionRevision()
+      if (this.submitting || this.needsReview) throw new Error(this.writeBlocked || 'Hay una solicitud en curso.')
+      this.submitting = true
+      try {
+        const response = lines
+          ? await api.updateDraft(kind, id, { expectedRevision, ...createPayload(lines, useProductsStore().products, this.lots, kind) })
+          : await api.cancelDraft(kind, id, expectedRevision)
+        requireCurrentSession(revision)
+        return this.upsert(kind, response.data)
+      } catch (error) {
+        requireCurrentSession(revision)
+        throw new Error(api.commercialError(error, true), { cause: error })
+      } finally { if (revision === sessionRevision()) this.submitting = false }
     },
     async confirm(kind, id) {
       useAuthStore().requirePermission(permission(kind, true))
