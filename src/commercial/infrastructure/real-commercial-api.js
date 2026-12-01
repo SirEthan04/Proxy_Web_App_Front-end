@@ -10,8 +10,13 @@ export const getDocuments = kind => inventoryApi.get(path(kind))
 export const getDocument = (kind, id) => inventoryApi.get(documentPath(kind, id))
 export const createDocument = (kind, body) => {
   requireRealSession()
-  return inventoryApi.post(path(kind), { items: body.items.map(({ productId, lotId, quantity, unitAmount }) => ({ productId, lotId, quantity, unitAmount })) })
+  return inventoryApi.post(path(kind), body)
 }
+export const updateDraft = (kind, id, body) => inventoryApi.put(documentPath(kind, id), body)
+export const cancelDraft = (kind, id, expectedRevision) => inventoryApi.post(documentPath(kind, id) + '/cancel', { expectedRevision })
+export const getReceipt = (kind, id) => inventoryApi.get(documentPath(kind, id) + '/receipt')
+export const getReturns = id => inventoryApi.get(documentPath('sale', id) + '/returns')
+export const registerReturn = (id, body, key) => inventoryApi.post(documentPath('sale', id) + '/returns', body, { headers: { 'Idempotency-Key': key } })
 export const confirmDocument = (kind, id) => { requireRealSession(); return inventoryApi.post(`${documentPath(kind, id)}/confirm`) }
 export const getLots = id => inventoryApi.get(`/products/${encodeURIComponent(id)}/lots`)
 

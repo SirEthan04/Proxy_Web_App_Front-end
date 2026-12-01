@@ -1,6 +1,6 @@
 export const movementLabels = Object.freeze({ Purchase: 'Compra', Sale: 'Venta', Waste: 'Merma', CountAdjustment: 'Ajuste por conteo' })
 export const alertTypeLabels = Object.freeze({ LowStock: 'Stock bajo', OutOfStock: 'Sin stock', Expiration: 'Vencimiento' })
-export const alertStatusLabels = Object.freeze({ Pending: 'Pendiente', Attended: 'Atendida' })
+export const alertStatusLabels = Object.freeze({ Pending: 'Pendiente', Attended: 'Atendida', Resolved: 'Resuelta' })
 export const countLabels = Object.freeze({ Draft: 'Borrador', Confirmed: 'Confirmado', Cancelled: 'Cancelado' })
 export function statusLabel(value, context = 'commercial') {
   const masculine = context === 'count'

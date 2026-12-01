@@ -21,7 +21,8 @@ import { lotLabel, formatDate } from '../../../shared/presentation/utils/present
 import { formatMoney, commercialReference } from '../format.js'
 import { productAvailability } from '../../domain/product-availability.js'
 import { sortProducts } from '../../../inventory/presentation/product-order.js'
-const props = defineProps({ kind: { type: String, required: true } })
+import { sessionRevision } from '../../../iam/infrastructure/session.js'
+const props = defineProps({ kind: { type: String, required: true }, editId: String })
 const router = useRouter(), confirm = useConfirm(), toast = useToast()
 const products = useProductsStore(), commercial = useCommercialStore()
 const auth = useAuthStore()
@@ -35,15 +36,16 @@ onBeforeUnmount(() => { window.removeEventListener('resize', fitCart); window.re
 const search = ref(''), searchInput = ref(null), resultLimit = ref(12), lines = ref([])
 const confirming = ref(false), message = ref(null), attemptedId = ref(null), completedDocument = ref(null)
 const checking = ref(false), connectionError = ref(null), connectionReady = ref(false)
+const draftRevision = ref(null)
 const purchase = computed(() => props.kind === 'purchase')
 const base = computed(() => purchase.value ? '/purchases' : '/sales')
 const locked = computed(() => products.saving || commercial.submitting || confirming.value || Boolean(attemptedId.value))
 const disabled = computed(() => locked.value || products.loading || checking.value || Boolean(products.loadError))
-const validation = computed(() => attemptedId.value ? null : validateCart(props.kind, lines.value, products.products))
-const lineError = line => attemptedId.value ? null : validateCart(props.kind, [line], products.products)
+const validation = computed(() => attemptedId.value ? null : validateCart(props.kind, lines.value, products.products, true))
+const lineError = line => attemptedId.value ? null : validateCart(props.kind, [line], products.products, true)
 const quantityError = (line, quantity = line.quantity) => {
   if (attemptedId.value) return null
-  const key = validateCart(props.kind, [{ ...line, quantity, unitAmount: purchase.value ? '0' : line.unitAmount }], products.products)
+  const key = validateCart(props.kind, [{ ...line, quantity, unitAmount: purchase.value ? '0' : line.unitAmount }], products.products, true)
   return ['commercialQuantityError', 'insufficientStock', 'invalidProductStock', 'productNotFound'].includes(key) ? key : null
 }
 const amountError = line => lineError(line) === 'commercialAmountError'
@@ -55,12 +57,16 @@ const matches = computed(() => products.products.filter(product => normalize([pr
 const results = computed(() => sortProducts(matches.value, 'name', 'asc', locale.value).slice(0, resultLimit.value))
 const productIssue = product => productAvailability(props.kind, product)
 const inCart = product => lines.value.find(line => String(line.productId) === String(product.id))
-const newLine = product => ({ productId: String(product.id), productName: product.name, quantity: '1', lotId: '', unitAmount: purchase.value ? '' : String(product.price), expectedStock: Number(product.stock) })
+const newLine = product => ({ id: crypto.randomUUID(), productId: String(product.id), productName: product.name, quantity: '1', lotId: '', unitAmount: purchase.value ? '' : String(product.price), expectedStock: Number(product.stock) })
 const addUnavailable = product => {
   if (disabled.value || product.active === false) return true
   const line = inCart(product) || newLine(product)
   const quantity = inCart(product) ? Number(line.quantity) + 1 : 1
-  return Boolean(validateCart(props.kind, [{ ...line, quantity, unitAmount: purchase.value ? '0' : line.unitAmount }], products.products))
+  return Boolean(validateCart(props.kind, [{ ...line, quantity, unitAmount: purchase.value ? '0' : line.unitAmount }], products.products, true))
+}
+function splitLot(line) {
+  const product = products.products.find(item => item.id === line.productId && item.active)
+  if (product) lines.value.push(newLine(product))
 }
 const notify = (severity, key) => toast.add({ severity, summary: t(severity === 'success' ? 'successTitle' : 'errorTitle'), detail: t(key), life: 8000 })
 function refreshSnapshots() {
@@ -69,23 +75,39 @@ function refreshSnapshots() {
     if (!product) continue
     line.expectedStock = Number(product.stock)
     line.productName = product.name
-    if (!purchase.value) line.unitAmount = String(product.price)
   }
 }
 async function load() {
   if (locked.value || checking.value) return
+  const revision = sessionRevision()
   checking.value = true; connectionReady.value = false; connectionError.value = null
-  const results = await Promise.allSettled([commercial.load(props.kind)])
-  if (results[0].status === 'rejected') connectionError.value = results[0].reason.message
-  else connectionReady.value = true
-  if (results[0].status === 'fulfilled' && lines.value.length && catalogChanged(props.kind, lines.value, products.products)) {
-    refreshSnapshots(); message.value = 'commercialChanged'
-  }
-  checking.value = false
+  try {
+    await commercial.load(props.kind, props.editId)
+    if (revision !== sessionRevision()) return
+    if (props.editId) {
+      const rows = purchase.value ? commercial.purchases : commercial.sales
+      const draft = rows.find(row => row.id === props.editId)
+      if (draft?.status !== 'Draft') throw new Error('Solo se pueden editar documentos en borrador.')
+      if (!draftRevision.value) {
+        await Promise.all(draft.lines.map(item => commercial.loadLots(item.productId)))
+        if (revision !== sessionRevision()) return
+        lines.value = draft.lines.map(item => ({
+          ...item, unitAmount: String(item.unitAmount), lotId: item.lotId || '',
+          expectedStock: products.products.find(product => product.id === item.productId)?.stock ?? 0
+        }))
+      }
+      draftRevision.value = draft.revision
+    } else if (lines.value.length && catalogChanged(props.kind, lines.value, products.products)) {
+      refreshSnapshots()
+      message.value = 'commercialChanged'
+    }
+    connectionReady.value = true
+  } catch (error) { if (revision === sessionRevision()) connectionError.value = error.message }
+  finally { checking.value = false }
 }
 onMounted(load)
 watch([message, checking, completedDocument, () => lines.value.length], () => nextTick(fitCart))
-onBeforeRouteLeave(() => !commercial.submitting && !confirming.value)
+onBeforeRouteLeave(() => !auth.isAuthenticated || (!commercial.submitting && !confirming.value))
 async function add(product, event) {
   if (addUnavailable(product)) return
   try { await commercial.loadLots(product.id) } catch (error) { message.value = error.message; return }
@@ -104,16 +126,29 @@ function changeQuantity(line, delta) {
 }
 async function execute(snapshot) {
   if (commercial.submitting || attemptedId.value) return
+  const revision = sessionRevision()
   try {
+    if (props.editId) {
+      await commercial.changeDraft(props.kind, props.editId, draftRevision.value, snapshot)
+      if (revision !== sessionRevision()) return
+      await router.push(base.value + '/' + props.editId)
+      return
+    }
     const document = await commercial.register(props.kind, snapshot)
+    if (revision !== sessionRevision()) return
     attemptedId.value = document.id
     completedDocument.value = document
     message.value = null
     await nextTick()
     globalThis.document.getElementById('pos-start-another')?.focus()
   } catch (error) {
+    if (revision !== sessionRevision()) return
     message.value = error.message
-    attemptedId.value = commercial.activeDocumentId
+    if (props.editId && error.cause?.response?.status === 409) {
+      connectionReady.value = false
+      connectionError.value = 'Recarga la revisión del borrador y revisa tus cambios antes de reintentar.'
+    }
+    if (!props.editId) attemptedId.value = commercial.activeDocumentId
     notify('error', message.value)
   }
 }
@@ -125,13 +160,17 @@ function startAnother() {
 function review() {
   if (disabled.value || !connectionReady.value || commercial.writeBlocked || validation.value) return
   const snapshot = JSON.parse(JSON.stringify(lines.value))
+  const revision = sessionRevision()
   confirming.value = true
   confirm.require({
     header: 'Guardar borrador',
     message: t('posConfirmSummary', { products: lines.value.length, units: units.value, total: formatMoney(total.value) }) + '\n' + 'El borrador no modifica el stock. Se confirma por separado desde el detalle.',
     acceptLabel: 'Guardar borrador', rejectLabel: t('cancel'), defaultFocus: 'reject',
     acceptProps: { severity: 'success' }, rejectProps: { severity: 'secondary', outlined: true },
-    accept: () => { confirming.value = false; return execute(snapshot) },
+    accept: () => {
+      confirming.value = false
+      if (revision === sessionRevision()) return execute(snapshot)
+    },
     reject: () => { confirming.value = false }, onHide: () => { confirming.value = false }
   })
 }
@@ -139,7 +178,7 @@ function review() {
 <template>
   <AppLayout>
     <div class="content pos-workspace commercial-page">
-      <PageHeader :title="t(purchase ? 'commercialNewPurchase' : 'commercialNewSale')" :description="'Prepara tu operación y confirma cuando está lista. El stock cambia al confirmar.'">
+      <PageHeader :title="editId ? 'Editar borrador' : t(purchase ? 'commercialNewPurchase' : 'commercialNewSale')" :description="'Prepara tu operación y confirma cuando está lista. El stock cambia al confirmar.'">
         <template #actions>
           <Button class="cancel-btn" :disabled="locked" @click="router.push(base)">{{ t('commercialBack') }}</Button>
         </template>
@@ -193,10 +232,15 @@ function review() {
           </div>
           <p v-if="!lines.length" class="empty pos-empty-cart">{{ t('posEmptyCart') }}</p>
           <div class="pos-lines commercial-lines">
-            <section v-for="(line, index) in lines" :key="line.productId" class="pos-line commercial-line" :data-line-product="line.productId">
+            <section v-for="(line, index) in lines" :key="line.id || line.productId" class="pos-line commercial-line" :data-line-product="line.productId">
               <div class="pos-line-heading">
                 <h3 :title="line.productName">{{ line.productName }}</h3>
                 <Button type="button" severity="danger" text :disabled="disabled" :aria-label="t('posRemoveNamed', { product: line.productName })" @click="lines.splice(index, 1)">{{ t('commercialRemove') }}</Button>
+                <Button type="button" text :disabled="disabled" @click="splitLot(line)">Añadir otro lote</Button>
+              </div>
+              <div v-if="purchase && !line.lotId" class="pos-line-fields">
+                <div class="field"><label :for="'received-code-' + index">Código del lote recibido</label><InputText :id="'received-code-' + index" v-model="line.receivedLotCode" maxlength="80" :disabled="disabled" /></div>
+                <div class="field"><label :for="'received-expiration-' + index">Vencimiento del lote recibido</label><InputText :id="'received-expiration-' + index" v-model="line.receivedExpirationDate" type="date" :disabled="disabled" /></div>
               </div>
               <div class="field">
                 <label :for="'lot-' + index">Lote</label>
@@ -217,9 +261,8 @@ function review() {
                   <small v-if="quantityError(line)" :id="'quantity-error-' + index" class="field-error" role="alert">{{ t(quantityError(line)) }}</small>
                 </div>
                 <div class="field pos-unit-amount">
-                  <label :for="purchase ? 'amount-' + index : undefined">{{ t(purchase ? 'commercialUnitCost' : 'commercialUnitPrice') }}</label>
-                  <InputText v-if="purchase" :id="'amount-' + index" v-model="line.unitAmount" inputmode="decimal" placeholder="0.00" :disabled="disabled" :aria-invalid="amountError(line)" :aria-describedby="amountError(line) ? 'amount-error-' + index : undefined" />
-                  <strong v-else>{{ formatMoney(toMinor(line.unitAmount)) }}</strong>
+                  <label :for="'amount-' + index">{{ t(purchase ? 'commercialUnitCost' : 'commercialUnitPrice') }}</label>
+                  <InputText :id="'amount-' + index" v-model="line.unitAmount" inputmode="decimal" placeholder="0.00" :disabled="disabled" :aria-invalid="amountError(line)" :aria-describedby="amountError(line) ? 'amount-error-' + index : undefined" />
                   <small v-if="amountError(line)" :id="'amount-error-' + index" class="field-error" role="alert">{{ t('commercialAmountError') }}</small>
                 </div>
                 <div class="pos-subtotal">

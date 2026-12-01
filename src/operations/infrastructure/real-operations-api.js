@@ -3,8 +3,14 @@ import { getProductLots } from '../../inventory/infrastructure/inventory-api.js'
 import { requireGuid } from '../domain/real-operations.js'
 import { requireRealSession } from '../../iam/infrastructure/session.js'
 export const getMovements = () => queryApi.get('/inventory-movements')
+export const getMovement = id => queryApi.get(`/inventory-movements/${requireGuid(id)}`)
 export const getRealWastes = () => queryApi.get('/wastes')
+export const getWaste = id => queryApi.get(`/wastes/${requireGuid(id)}`)
+export const getInventoryCounts = params => queryApi.get('/inventory-counts', { params })
 export const getInventoryCount = id => queryApi.get(`/inventory-counts/${encodeURIComponent(requireGuid(id))}`)
+const reconciliationPath = id => `/inventory-counts/${requireGuid(id)}/reconciliations`
+export const getReconciliations = id => queryApi.get(reconciliationPath(id))
+export const reconcileCount = (id, reason, key) => queryApi.post(reconciliationPath(id), { reason }, { headers: { 'Idempotency-Key': key } })
 export const getLots = id => getProductLots(requireGuid(id))
 export async function createRealWaste({ productId, lotId, quantity, reason }) {
   requireRealSession()
