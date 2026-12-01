@@ -11,6 +11,7 @@ const props = defineProps({ productId: { type: String, required: true } })
 const from = ref('')
 const to = ref('')
 const pageSize = ref(25)
+const requestedPage = ref(1)
 const { data, error, busy, run, reset } = useSessionRequest()
 let applied = {}
 const columns = [
@@ -18,7 +19,10 @@ const columns = [
   ['estimatedOpeningBalance', 'Saldo inicial estimado'], ['estimatedClosingBalance', 'Saldo final estimado'],
   ['lotId', 'Lote'], ['sourceType', 'Origen'], ['sourceId', 'Referencia']
 ]
-const load = (page = 1) => run(() => getStockCard(props.productId, { ...applied, page }))
+function load(page = 1) {
+  requestedPage.value = page
+  return run(() => getStockCard(props.productId, { ...applied, page }))
+}
 function apply() {
   applied = { ...(from.value && { from: from.value }), ...(to.value && { to: to.value }), pageSize: Number(pageSize.value) }
   data.value = null
@@ -36,7 +40,7 @@ watch(() => props.productId, () => { reset(); applied = {}; from.value = ''; to.
       <div class="field"><label for="card-size">Filas por página</label><input id="card-size" v-model="pageSize" type="number" min="1" max="100" required /></div>
       <Button type="submit" :disabled="busy">Aplicar</Button>
     </form>
-    <RequestState :loading="busy" :error="error" @retry="load(data?.page || 1)" />
+    <RequestState :loading="busy" :error="error" @retry="load(requestedPage)" />
     <template v-if="data && !busy && !error">
       <p>Stock actual: {{ data.currentStock }} · Movimiento neto registrado: {{ data.recordedNetMovement }} · Saldo inicial estimado del periodo: {{ data.estimatedPeriodOpeningBalance ?? 'No disponible' }}</p>
       <ul v-if="data.warnings.length"><li v-for="warning in data.warnings" :key="warning">{{ warning }}</li></ul>

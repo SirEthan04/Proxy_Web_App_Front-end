@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { onMounted, reactive } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import Button from 'primevue/button'
 import RequestState from '../../../shared/presentation/components/RequestState.vue'
 import { useSessionRequest } from '../../../shared/presentation/utils/session-request.js'
@@ -12,8 +12,12 @@ const emit = defineEmits(['select'])
 const inventory = useProductsStore()
 const filters = reactive({ from: '', to: '', status: '', productId: '', userId: '', pageSize: 20 })
 const { data, error, busy, run } = useSessionRequest()
+const requestedPage = ref(1)
 let applied = {}
-function load(page = 1) { return run(() => getInventoryCounts({ ...applied, page })) }
+function load(page = 1) {
+  requestedPage.value = page
+  return run(() => getInventoryCounts({ ...applied, page }))
+}
 function apply() {
   const { from, to, ...rest } = filters
   applied = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== ''))
@@ -41,7 +45,7 @@ onMounted(() => load())
       <div class="field"><label for="counts-size">Filas por página</label><input id="counts-size" v-model="filters.pageSize" type="number" min="1" max="100" /></div>
       <Button type="submit" :disabled="busy">Aplicar</Button>
     </form>
-    <RequestState :loading="busy" :error="error" @retry="load(data?.page || 1)" />
+    <RequestState :loading="busy" :error="error" @retry="load(requestedPage)" />
     <template v-if="data && !busy && !error">
       <div v-if="data.items.length" class="table-scroll" role="region" aria-label="Conteos físicos" tabindex="0">
         <table>

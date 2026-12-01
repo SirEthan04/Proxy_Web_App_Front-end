@@ -57,7 +57,11 @@ function cancel() {
     accept: async () => {
       if (revision !== sessionRevision() || document.value?.id !== row.id) return
       try { await commercial.changeDraft(kind, row.id, row.revision); resetReceipt() }
-      catch (error) { if (revision === sessionRevision()) toast.add({ severity: 'error', summary: 'No se pudo cancelar', detail: error.message, life: 8000 }) }
+      catch (error) {
+        if (revision !== sessionRevision()) return
+        toast.add({ severity: 'error', summary: 'No se pudo cancelar', detail: error.message, life: 8000 })
+        if (error.cause?.response?.status === 409 && document.value?.id === row.id) await load()
+      }
     }
   })
 }
