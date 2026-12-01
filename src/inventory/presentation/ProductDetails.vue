@@ -12,6 +12,7 @@ import { useProductsStore } from '../application/inventory.js'
 import AppLayout from '../../shared/presentation/layouts/AppLayout.vue'
 import PageHeader from '../../shared/presentation/components/PageHeader.vue'
 import RequestState from '../../shared/presentation/components/RequestState.vue'
+import StockCard from './components/StockCard.vue'
 const route = useRoute()
 const router = useRouter()
 const products = useProductsStore()
@@ -80,6 +81,7 @@ watch(id, loadData, { immediate: true })
         </div>
         <p v-else-if="!products.lotList.loading && !products.lotList.error">No hay lotes registrados.</p>
       </section>
+      <StockCard v-if="product && !products.detail.error" :product-id="product.id" />
     </div>
   </AppLayout>
 </template>

@@ -26,6 +26,7 @@ export const getProductLots = id => inventoryApi.get(`/products/${encodeURICompo
 export const getLowStockProducts = () => inventoryApi.get('/products/low-stock')
 export const createInventoryProduct = product => inventoryApi.post('/products', product)
 const productPath = id => `/products/${encodeURIComponent(id)}`
+export const getStockCard = (id, params) => inventoryApi.get(productPath(id) + '/stock-card', { params })
 export const updateInventoryProduct = (id, body) => inventoryApi.put(productPath(id), body)
 export const changeSalePrice = (id, body) => inventoryApi.patch(productPath(id) + '/sale-price', body)
 export const changeMinimumStock = (id, body) => inventoryApi.patch(productPath(id) + '/minimum-stock', body)
