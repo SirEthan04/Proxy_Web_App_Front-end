@@ -35,7 +35,7 @@ La URL principal debe contener solo el origen, sin `/api/v1`, rutas, credenciale
 
 Login envía `{ email, password }` a `POST /api/v1/auth/login` y valida la identidad mediante `GET /api/v1/auth/me`. JWT, vencimiento e identidad permanecen solo en memoria: recargar o cerrar la página exige iniciar sesión de nuevo. No hay refresh; logout elimina la sesión local y no revoca tokens del servidor.
 
-Axios agrega Bearer exclusivamente al origen configurado y prefijo `/api/v1`, excepto login. Nunca al cliente legacy ni a otros dominios. Expiración o 401 autenticado limpia la sesión; 403 muestra falta de permisos. Vue Router usa `createWebHistory` y guardas de autenticación/permisos. Administrador tiene todos los permisos de interfaz; Empleado puede operar compras, ventas, mermas y conteos, sin reportes ni administración. El backend aplica la autorización definitiva.
+Axios agrega Bearer exclusivamente al origen configurado y prefijo `/api/v1`, excepto login. Nunca al cliente legacy ni a otros dominios. Logout, expiración y 401 autenticado limpian la sesión y los stores operativos y administrativos, y cancelan las solicitudes de la sesión anterior. Un 403 muestra falta de permisos. Vue Router usa `createWebHistory` y guardas de autenticación/permisos. Administrador tiene todos los permisos de interfaz; Empleado puede operar compras, ventas, mermas y conteos, sin reportes ni administración. El backend aplica la autorización definitiva.
 
 ## Módulos y endpoints implementados
 

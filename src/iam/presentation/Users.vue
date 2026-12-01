@@ -81,8 +81,8 @@ onMounted(() => users.loadUsers())
 
       <section v-if="auth.can(PERMISSIONS.USERS_CREATE)" class="panel">
         <h2>Crear usuario</h2>
-        <form class="form-grid" @submit.prevent="submit">
-          <fieldset :disabled="users.saving || users.loading || !users.roles.length">
+        <form @submit.prevent="submit">
+          <fieldset class="form-grid user-fields" :disabled="users.saving || users.loading || !users.roles.length">
             <div class="field">
               <label for="new-user-name">{{ t('name') }}</label>
               <InputText id="new-user-name" v-model="draft.name" maxlength="120" required />
@@ -102,7 +102,9 @@ onMounted(() => users.loadUsers())
                 <option v-for="role in users.roles" :key="role.id" :value="role.id">{{ translateValue(role.name) }}</option>
               </select>
             </div>
-            <Button type="submit" class="save-btn" :loading="users.saving">Crear usuario</Button>
+            <div class="form-actions">
+              <Button type="submit" class="save-btn" :loading="users.saving">Crear usuario</Button>
+            </div>
           </fieldset>
           <p v-if="users.saveError" role="alert">{{ users.saveError }}</p>
           <p v-if="created" role="status">Usuario creado.</p>
@@ -111,3 +113,8 @@ onMounted(() => users.loadUsers())
     </div>
   </AppLayout>
 </template>
+
+<style scoped>
+.user-fields { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.form-actions { grid-column: 1 / -1; }
+</style>
