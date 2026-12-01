@@ -9,7 +9,7 @@ export function resolveApiBase(env = {}) {
   return url.origin + '/api/v1'
 }
 export const apiBase = resolveApiBase(import.meta.env)
-export const legacyUnavailable = 'La administración de usuarios legacy no está disponible en producción. Su integración con la API BodeGo está pendiente.'
+const legacyUnavailable = 'El servicio de demostración solo está disponible en desarrollo.'
 export function guardLegacy(config, production = import.meta.env?.PROD) {
   if (production) throw new Error(legacyUnavailable)
   return config

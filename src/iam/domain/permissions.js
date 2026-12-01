@@ -13,7 +13,8 @@ export const PERMISSIONS = Object.freeze({
   WASTE_WRITE: 'waste.write',
   ALERTS_READ: 'alerts.read',
   REPORTS_READ: 'reports.read',
-  USERS_READ: 'users.read'
+  USERS_READ: 'users.read',
+  USERS_CREATE: 'users.create'
 })
 
 const rolePermissions = Object.freeze({
