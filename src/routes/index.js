@@ -25,9 +25,11 @@ import Reports from '../reporting/presentation/Reports.vue'
 const routes = [
     { path: '/purchases', component: Purchases, meta: { requiresAuth: true, permission: PERMISSIONS.PURCHASES_READ } },
     { path: '/purchases/new', component: NewPurchase, meta: { requiresAuth: true, permission: PERMISSIONS.PURCHASES_CREATE } },
+    { path: '/purchases/:id/edit', component: NewPurchase, meta: { requiresAuth: true, permission: PERMISSIONS.PURCHASES_CREATE } },
     { path: '/purchases/:id', component: CommercialDetails, props: { kind: 'purchase' }, meta: { requiresAuth: true, permission: PERMISSIONS.PURCHASES_READ } },
     { path: '/sales', component: Sales, meta: { requiresAuth: true, permission: PERMISSIONS.SALES_READ } },
     { path: '/sales/new', component: NewSale, meta: { requiresAuth: true, permission: PERMISSIONS.SALES_CREATE } },
+    { path: '/sales/:id/edit', component: NewSale, meta: { requiresAuth: true, permission: PERMISSIONS.SALES_CREATE } },
     { path: '/sales/:id', component: CommercialDetails, props: { kind: 'sale' }, meta: { requiresAuth: true, permission: PERMISSIONS.SALES_READ } },
     { path: '/products/:id', component: ProductDetails, meta: { requiresAuth: true, permission: PERMISSIONS.PRODUCTS_READ } },
     { path: '/access-denied', component: AccessDenied, meta: { requiresAuth: true } },

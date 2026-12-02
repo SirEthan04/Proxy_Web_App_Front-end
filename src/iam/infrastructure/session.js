@@ -1,12 +1,21 @@
-import { reactive } from 'vue'
-export const session = reactive({ accessToken: null, expiresAt: 0, user: null })
+import { reactive, ref } from 'vue'
+export const session = reactive({ accessToken: null, expiresAt: 0, user: null, endedByLogout: false })
 let timer
-let revision = 0
-export const sessionRevision = () => revision
-export function clearSession() {
-  revision++
+const revision = ref(0)
+let sessionRequests = new AbortController()
+export const sessionRevision = () => revision.value
+export const sessionSignal = () => sessionRequests.signal
+export function requireCurrentSession(expectedRevision) {
+  if (expectedRevision !== sessionRevision()) throw new Error('La sesión cambió durante la solicitud.')
+}
+export function clearSession(endedByLogout = false) {
+  const previousRequests = sessionRequests
+  sessionRequests = new AbortController()
   clearTimeout(timer)
+  session.endedByLogout = endedByLogout
   session.accessToken = null; session.expiresAt = 0; session.user = null
+  revision.value++
+  previousRequests.abort()
 }
 export function validSession() {
   if (session.accessToken && session.expiresAt <= Date.now()) clearSession()

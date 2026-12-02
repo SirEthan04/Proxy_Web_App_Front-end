@@ -6,27 +6,21 @@ import { PERMISSIONS } from '../../../iam/domain/permissions.js'
 import Button from 'primevue/button'
 import { t } from '../../../i18n.js'
 
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { computed } from 'vue'
-import { useToast } from 'primevue/usetoast'
 import { useProductsStore } from '../../../inventory/application/inventory.js'
 import { useUsersStore } from '../../../iam/application/users.js'
 import { useRealOperationsStore } from '../../../operations/application/real-operations.js'
 import { useAuthStore } from '../../../iam/application/auth.js'
 
-const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
 
-const toast = useToast()
 const stores = [useCommercialStore(), useProductsStore(), useUsersStore(), useRealOperationsStore()]
 const busy = computed(() => stores.some(store => store.saving || store.submitting))
 const logout = () => {
   if (busy.value) return
   authStore.logout()
-  for (const store of stores) store.$reset()
-  if (authStore.error) toast.add({ severity: 'error', summary: t('errorTitle'), detail: t(authStore.error), life: 8000 })
-  router.replace('/login')
 }
 
 const emit = defineEmits(['navigate'])

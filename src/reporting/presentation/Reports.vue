@@ -1,4 +1,5 @@
 <script setup>
+import AnalyticalReports from './AnalyticalReports.vue'
 import { computed, ref, onMounted } from 'vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
@@ -49,5 +50,6 @@ onMounted(load)
       <div class="quick-actions"><router-link class="quick-action" to="/operations">Ver movimientos</router-link><router-link class="quick-action" to="/waste">Ver mermas</router-link></div>
     </template>
     <RecordDetails v-model:visible="showDetails" title="Producto más vendido" :fields="selectedProduct ? { 'Producto': selectedProduct.productName, 'Identificador del producto': selectedProduct.productId, 'Cantidad vendida': formatQuantity(selectedProduct.quantitySold) } : {}" />
+    <AnalyticalReports />
   </div></AppLayout>
 </template>

@@ -35,7 +35,7 @@ La URL principal debe contener solo el origen, sin `/api/v1`, rutas, credenciale
 
 Login envía `{ email, password }` a `POST /api/v1/auth/login` y valida la identidad mediante `GET /api/v1/auth/me`. JWT, vencimiento e identidad permanecen solo en memoria: recargar o cerrar la página exige iniciar sesión de nuevo. No hay refresh; logout elimina la sesión local y no revoca tokens del servidor.
 
-Axios agrega Bearer exclusivamente al origen configurado y prefijo `/api/v1`, excepto login. Nunca al cliente legacy ni a otros dominios. Expiración o 401 autenticado limpia la sesión; 403 muestra falta de permisos. Vue Router usa `createWebHistory` y guardas de autenticación/permisos. Administrador tiene todos los permisos de interfaz; Empleado puede operar compras, ventas, mermas y conteos, sin reportes ni administración. El backend aplica la autorización definitiva.
+Axios agrega Bearer exclusivamente al origen configurado y prefijo `/api/v1`, excepto login. Nunca al cliente legacy ni a otros dominios. Logout, expiración y 401 autenticado limpian la sesión y los stores operativos y administrativos, y cancelan las solicitudes de la sesión anterior. Un 403 muestra falta de permisos. Vue Router usa `createWebHistory` y guardas de autenticación/permisos. Administrador tiene todos los permisos de interfaz; Empleado puede operar compras, ventas, mermas y conteos, sin reportes ni administración. El backend aplica la autorización definitiva.
 
 ## Módulos y endpoints implementados
 
@@ -44,6 +44,7 @@ Rutas API relativas a `/api/v1`:
 | Contexto | Funciones y endpoints |
 | --- | --- |
 | IAM | Login, sesión y roles: `/auth/login`, `/auth/me` |
+| Usuarios | GET/POST `/users`, GET `/users/{id}`, `/roles` y `/roles/{id}` (solo Administrador) |
 | Inventory | Catálogo, stock, productos y categorías: GET `/products`, `/products/{id}`, `/products/low-stock`, `/products/{id}/lots`, `/categories`, `/categories/{id}`; POST `/products`, `/categories` |
 | Commercial | Compras y ventas: GET/POST `/purchases`, `/sales`; GET `/{id}` y POST `/{id}/confirm` en ambos recursos |
 | Operations | GET `/inventory-movements`, GET/POST `/wastes`, POST `/inventory-counts`, GET `/inventory-counts/{id}` |
@@ -56,16 +57,15 @@ La interfaz conserva español, fechas `es-PE` en `America/Lima`, importes en sol
 
 Los servicios presentan errores 400 (datos), 401 (sesión), 403 (permisos), 404 (recurso), 409 (conflicto), 500 y conexión/CORS en español. Un fallo al refrescar después de confirmar se informa sin repetir la escritura.
 
-## Pruebas y compilación
+## Compilación y verificaciones
 
 ```sh
-npm test
 npm run build
 npm audit
 git diff --check
 ```
 
-Las pruebas Node usan fixtures y adaptadores Axios mock; no necesitan backend ni ejecutan POST reales a MySQL. Cubren JWT, roles, rutas protegidas, servicios, contratos, operaciones y presentación, más configuración de producción. Para compilar es obligatorio proporcionar `VITE_API_BASE_URL` con el origen HTTPS real mediante el entorno o `.env.production.local` (ignorado). `npm run preview` permite revisar `dist` localmente; no es servidor de producción.
+Para compilar es obligatorio proporcionar `VITE_API_BASE_URL` con el origen HTTPS real mediante el entorno o `.env.production.local` (ignorado). `npm run preview` permite revisar `dist` localmente; no es servidor de producción.
 
 ## Despliegue en Render Static Site
 
@@ -82,9 +82,9 @@ No se necesita Docker ni un proceso Node para servir el frontend. Referencias: [
 
 ## Legacy y limitaciones
 
-- `/users` es la única pantalla enrutada que sigue consumiendo JSON Server mediante `user-api.js`. En producción muestra una limitación explícita sin solicitudes ni tabla de usuarios demo; su migración a IAM real queda pendiente. La consulta real `/users` para resolver nombres de responsables es independiente y requiere permisos.
+- La pantalla `/users` y la resolución de responsables consultan IAM real con el JWT del Administrador.
 - Los antiguos stores/servicios de productos, Commercial y Operations, y el componente QuickProduct no están conectados a las pantallas actuales. Se conservan por compatibilidad. Todo el cliente legacy rechaza solicitudes en producción, aunque se configure su variable.
 - Para desarrollo legacy únicamente: `npm run server` inicia JSON Server en 3001. `server/seed.json` es una semilla ficticia; `server/work-db.json` local se crea solo si falta y está ignorado. No usar credenciales ni datos reales. No es necesario para login ni módulos integrados.
 - Inventory no ofrece edición/borrado real; no se simula éxito. Conteos solo admite consulta por GUID, sin endpoint de listado. Alertas son de lectura; reportes no inventan series temporales ni métricas ausentes.
-- Las pruebas mock no sustituyen aceptación visual, CORS, login real y efectos de escrituras con el backend definitivo. El bundle puede superar el umbral recomendado de Vite.
+- La aceptación visual, CORS, login real y efectos de escrituras requieren validación con el backend definitivo. El bundle puede superar el umbral recomendado de Vite.
 - Los registros identificables como desarrollo no autorizan su eliminación. Conservar historial, relaciones y stock; cualquier depuración de datos requiere una auditoría y autorización separadas.

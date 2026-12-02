@@ -10,7 +10,13 @@ import { alertTypes, alertStatuses } from '../infrastructure/alerts.assembler.js
 import { useProductsStore } from '../../inventory/application/inventory.js'
 import { useRecordLabels } from '../../shared/presentation/utils/record-labels.js'
 import { formatDate, normalizeText } from '../../shared/presentation/utils/presentation.js'
+import AlertRules from './AlertRules.vue'
+import { useAuthStore } from '../../iam/application/auth.js'
+import { attendAlert } from '../infrastructure/alerts-api.js'
+import { useSessionRequest } from '../../shared/presentation/utils/session-request.js'
 const store = useAlertsStore()
+const auth = useAuthStore()
+const { busy: attending, error: attentionError, run: submitAttention } = useSessionRequest()
 const inventory = useProductsStore(), labels = useRecordLabels()
 const type = ref('')
 const status = ref('')
@@ -19,11 +25,18 @@ const detailId = ref(null)
 const rows = computed(() => store.alerts.filter(a => (!type.value || a.alertType === type.value) && (!status.value || a.status === status.value) && [a.id, a.productId, a.message, labels.product(a.productId)].some(v => normalizeText(v).includes(normalizeText(search.value)))))
 const load = async () => { detailId.value = null; store.detail = null; store.detailError = null; await Promise.allSettled([store.loadAlerts(), inventory.loadProducts()]); await labels.loadRelated() }
 const detail = id => { detailId.value = id; return store.loadDetail(id) }
+async function attend(id) {
+  if (attending.value) return
+  if (await submitAttention(() => attendAlert(id))) {
+    await Promise.allSettled([store.loadAlerts(), store.loadDetail(id)])
+  }
+}
 onMounted(load)
 </script>
 <template>
   <AppLayout><div class="content">
     <PageHeader title="Alertas" description="Revisa las alertas de tus productos y su estado."><template #actions><Button class="cancel-btn" :disabled="store.loading || store.detailLoading" @click="load">Recargar</Button></template></PageHeader>
+    <AlertRules v-if="auth.user?.role === 'Administrador'" @evaluated="load" />
     <RequestState :loading="store.loading" :error="store.loadError" @retry="load" />
     <template v-if="!store.loading && !store.loadError">
       <section class="panel report-filters">
@@ -38,12 +51,16 @@ onMounted(load)
       <p v-else class="panel empty" role="status">{{ store.alerts.length ? 'No hay alertas que coincidan con los filtros.' : 'No hay alertas registradas.' }}</p>
       <section v-if="detailId" class="panel" aria-label="Detalle de alerta">
         <h2>Detalle de alerta</h2><RequestState :loading="store.detailLoading" :error="store.detailError" @retry="detail(detailId)" />
+        <Button v-if="store.detail?.status === 'Pending'" :disabled="attending || store.detailLoading" @click="attend(store.detail.id)">Marcar como atendida</Button>
+        <p v-if="attentionError" role="alert">{{ attentionError }}</p>
         <dl v-if="store.detail && !store.detailLoading && !store.detailError" class="record-detail-grid">
           <dt>GUID</dt><dd>{{ store.detail.id }}</dd><dt>Descripción</dt><dd>{{ store.detail.message }}</dd>
           <dt>Tipo / Estado</dt><dd>{{ alertTypes[store.detail.alertType] || store.detail.alertType }} / {{ alertStatuses[store.detail.status] || store.detail.status }}</dd>
           <dt>Producto</dt><dd>{{ store.detail.productId }}</dd><dt>Lote</dt><dd>{{ store.detail.lotId || 'No disponible' }}</dd>
           <dt>Atendida por</dt><dd>{{ labels.responsible(store.detail.attendedByUserId) }}</dd><dt>Identificador del responsable</dt><dd>{{ store.detail.attendedByUserId || 'No disponible' }}</dd>
           <dt>Creación</dt><dd>{{ formatDate(store.detail.createdAt) }}</dd><dt>Atención</dt><dd>{{ store.detail.attendedAt ? formatDate(store.detail.attendedAt) : 'Sin atención registrada' }}</dd>
+          <dt>Vigencia</dt><dd>{{ store.detail.isUnverifiedLegacy ? 'Registro anterior sin verificar' : store.detail.isCurrent ? 'Condición vigente' : 'Condición no vigente' }}</dd>
+          <template v-if="store.detail.resolvedAt"><dt>Resolución</dt><dd>{{ formatDate(store.detail.resolvedAt) }} · {{ store.detail.resolutionReason }}</dd></template>
         </dl>
       </section>
     </template>

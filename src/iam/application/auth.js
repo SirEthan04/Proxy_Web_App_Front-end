@@ -16,10 +16,19 @@ export const useAuthStore = defineStore('auth', {
       if (!this.can(permission)) throw new Error('No tienes permisos para realizar esta operación.')
     },
     async loadUser() {
+      const revision = sessionRevision()
       this.error = null
       try {
-        if (session.accessToken) acceptUser((await getCurrentUser()).data)
-      } catch (error) { clearSession(); this.error = authError(error) }
+        if (session.accessToken) {
+          const { data } = await getCurrentUser()
+          if (revision === sessionRevision()) acceptUser(data)
+        }
+      } catch (error) {
+        if (revision === sessionRevision()) {
+          clearSession()
+          this.error = authError(error)
+        }
+      }
       finally { this.initialized = true }
     },
     async login(email, password) {
@@ -35,11 +44,17 @@ export const useAuthStore = defineStore('auth', {
         if (revision !== sessionRevision()) return false
         acceptUser(user)
         return true
-      } catch (error) { clearSession(); this.error = authError(error); return false }
+      } catch (error) {
+        if (revision === sessionRevision()) {
+          clearSession()
+          this.error = authError(error)
+        }
+        return false
+      }
       finally { this.initialized = true; this.submitting = false }
     },
     logout() {
-      clearSession(); this.error = null; this.initialized = true
+      clearSession(true); this.error = null; this.initialized = true
       try { globalThis.localStorage?.removeItem('user') } catch { /* Old demo identity is never read. */ }
     }
   }
